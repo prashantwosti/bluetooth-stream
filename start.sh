@@ -8,6 +8,7 @@ dbus-daemon --system --nofork --nopidfile &
 for _ in $(seq 50); do [ -S /run/dbus/system_bus_socket ] && break; sleep 0.1; done
 python3 -u /app/server.py &
 web=$!
+python3 -u /app/announce.py &  # optional extra: the container keeps running without it
 
 # Two Bluetooth services cannot share one radio. We use the host's network
 # namespace, so L2CAP sockets that exist before ours belong to the host. The

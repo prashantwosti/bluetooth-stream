@@ -2,10 +2,10 @@
 # Play the stream on this computer (macOS or Linux): switches Bluetooth on at
 # the server, plays until Ctrl+C, then switches it off again.
 #
-#   ./play.sh http://192.168.1.50:8095
+#   ./play.sh http://bluetooth-stream.local:8095
 #
 # The address and password can also be saved in play.conf next to this script:
-#   URL=http://192.168.1.50:8095
+#   URL=http://bluetooth-stream.local:8095
 #   PASSWORD=secret
 set -u
 URL=; PASSWORD=

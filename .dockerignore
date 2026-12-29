@@ -3,4 +3,5 @@
 !dbus.conf
 !start.sh
 !server.py
+!announce.py
 !index.html

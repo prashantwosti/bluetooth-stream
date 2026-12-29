@@ -4,5 +4,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 COPY main.conf /etc/bluetooth/main.conf
 COPY dbus.conf /etc/dbus-1/system-local.conf
-COPY start.sh server.py index.html /app/
+COPY start.sh server.py announce.py index.html /app/
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/bin/sh", "/app/start.sh"]

@@ -56,7 +56,12 @@ cd bluetooth-stream
 ```
 
 It checks your system, asks before turning off the computer's own Bluetooth
-service, creates a password and prints the address to open.
+service and creates a password. Then open this on any device in your home network:
+
+**http://bluetooth-stream.local:8095**
+
+If that does not open (some older Android phones and guest networks do not support
+`.local` names), use the IP address that the installer prints.
 
 > **Bluetooth keyboards, mice and headphones connected to that same computer
 > will stop working**, because only one program can use the radio. A second USB
@@ -76,7 +81,7 @@ service, creates a password and prints the address to open.
 4. Click **Turn off** when you are done. Closing the page leaves Bluetooth on.
 
 To play without a browser on macOS or Linux (needs `ffmpeg`), use
-`./play.sh http://<address>:8095`. It turns Bluetooth on, and off again when you
+`./play.sh http://bluetooth-stream.local:8095`. It turns Bluetooth on, and off again when you
 press Ctrl+C.
 
 ## Settings
@@ -86,6 +91,7 @@ Edit `.env`, then run `docker compose up -d`. The Bluetooth name is set on the p
 | Setting | Default | |
 |---|---|---|
 | `PORT` | `8095` | Port of the page |
+| `MDNS_NAME` | `bluetooth-stream` | The name before `.local`. Change it if you run two. Empty = no name |
 | `PASSWORD` | created by `install.sh` | Any user name works. Empty = no password |
 | `BIND` | `0.0.0.0` | `127.0.0.1` = only this computer, e.g. behind a proxy |
 | `ADAPTER` | `hci0` | Which Bluetooth adapter to use |
@@ -106,7 +112,7 @@ Edit `.env`, then run `docker compose up -d`. The Bluetooth name is set on the p
 
 | | |
 |---|---|
-| Page does not open | A firewall may block the port. `install.sh` prints the `ufw` command. |
+| Page does not open | Try the IP address instead of the `.local` name; the name does not work over a VPN. A firewall may block the port. `install.sh` prints the `ufw` command. |
 | "Own Bluetooth service is using the radio" | `sudo systemctl disable --now bluetooth` |
 | Transmitter never pairs | Move it closer, turn off other speakers and headphones, restart its pairing mode. |
 | Paired but not connecting | Unplug the transmitter and plug it in again, or **Forget** and pair again. |

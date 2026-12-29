@@ -31,7 +31,13 @@ value() { sed -n "s/^$1=//p" .env | tail -1; }
 port=$(value PORT); port=${port:-8095}
 ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
 echo
-echo "Ready: http://${ip:-<server address>}:$port"
+if grep -q '^MDNS_NAME=' .env; then name=$(value MDNS_NAME); else name=bluetooth-stream; fi
+if [ -n "$name" ]; then
+  echo "Ready: http://$name.local:$port"
+  echo "   or: http://${ip:-<server address>}:$port"
+else
+  echo "Ready: http://${ip:-<server address>}:$port"
+fi
 [ -z "$(value PASSWORD)" ] || echo "Password: $(value PASSWORD)   (any user name; change it in .env)"
 if command -v ufw >/dev/null && root ufw status 2>/dev/null | grep -q '^Status: active'; then
   net=$(ip -4 route show scope link 2>/dev/null | awk -v ip="$ip" 'index($0, "src " ip) {print $1; exit}')

@@ -13,6 +13,7 @@ services:
       PORT: ${PORT:-8095}
       PASSWORD: ${PASSWORD:-}
       ADAPTER: ${ADAPTER:-hci0}
+      MDNS_NAME: ${MDNS_NAME-bluetooth-stream}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       PYTHONDONTWRITEBYTECODE: 1
     volumes:
