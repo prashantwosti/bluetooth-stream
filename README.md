@@ -64,6 +64,11 @@ service, creates a password and prints the address to open.
 
 ## Use
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.jpg">
+  <img src="docs/dashboard-light.jpg" alt="The web page with the Bluetooth name, on/off, listen and pairing controls, and two paired devices" width="420">
+</picture>
+
 1. Turn off nearby Bluetooth headphones and speakers, so your transmitter does
    not pick those.
 2. Click **Start pairing**, then put your transmitter in pairing mode.
