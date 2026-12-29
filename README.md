@@ -3,7 +3,10 @@
 Turns a Linux computer with Bluetooth, such as a Raspberry Pi, into a Bluetooth
 speaker that you listen to in a web browser.
 
-    TV, console, phone or turntable  →  Bluetooth  →  this container  →  your network  →  browser
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.svg">
+  <img src="docs/overview-light.svg" alt="Any Bluetooth device sends sound over Bluetooth to a Raspberry Pi, which sends it over the home network to any browser" width="680">
+</picture>
 
 It is handy when the sound is on a Bluetooth transmitter but you want to hear it
 on a computer. Macs, for example, cannot receive Bluetooth audio.
@@ -13,6 +16,24 @@ on a computer. Macs, for example, cannot receive Bluetooth audio.
   transmitter does not grab it when you don't want it to.
 - While on, it calls your paired device every 15 seconds until it connects.
 - Runs in one container with its own Bluetooth software.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
+  <img src="docs/how-it-works-light.svg" alt="The sound is sent as small Bluetooth packets, unpacked into plain audio on the Raspberry Pi, and played in the browser" width="680">
+</picture>
+
+1. Your phone, TV or console sees the Pi as Bluetooth headphones and sends it
+   compressed sound.
+2. On the Pi, BlueZ receives it and BlueALSA unpacks it into plain audio.
+3. `server.py` sends a copy to everyone who is listening. If a listener falls
+   behind, it skips old sound instead of adding more and more delay.
+4. The browser keeps a small buffer (about 60 ms) to smooth out the network, then
+   plays the sound.
+
+The buttons on the page work the other way: `server.py` tells BlueZ to turn on,
+pair or connect.
 
 ## You need
 
