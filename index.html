@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bluetooth Stream</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#111418);--card:light-dark(#fff,#1b2027);--line:light-dark(#d9dde3,#313944);--dim:light-dark(#59626e,#9ba6b4);--go:light-dark(#0b62c4,#6cb0ff);--on:light-dark(#fff,#0b1017);--bad:light-dark(#b3261e,#ff9a92)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:24px 16px}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:16px;margin:0}p{margin:4px 0 0;color:var(--dim);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;white-space:nowrap}
+button.main{background:var(--go);border-color:var(--go);color:var(--on);font-weight:600}
+button.bad{color:var(--bad)}button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+form{display:flex;gap:8px;margin-top:8px}label{display:block;margin-top:12px;font-size:14px}
+input{font:inherit;flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:inherit}
+input:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+li{list-style:none;border-top:1px solid var(--line);padding:12px 0 0;margin-top:12px}ul{margin:0;padding:0}
+li .acts{margin-top:8px}#err{color:var(--bad);min-height:22px}
+</style>
+<main>
+<h1>Bluetooth Stream</h1>
+<section><h2>Settings</h2><label for="name">Bluetooth name</label>
+<form id="nform"><input id="name" maxlength="40" required autocomplete="off" spellcheck="false"><button id="save" disabled>Save</button></form>
+<p id="ntext" role="status">Shown to devices when pairing.</p></section>
+<section class="row"><div><h2>Bluetooth</h2><p id="ptext">Loading…</p></div><button id="power" disabled>Turn on</button></section>
+<section class="row"><div><h2>Listen here</h2><p id="ltext"></p></div><button id="listen" disabled>Listen</button></section>
+<section class="row"><div><h2>Pairing</h2><p id="pair-text"></p></div><button id="pair" disabled>Start pairing</button></section>
+<section><div class="row"><h2>Paired devices</h2><button id="all" class="bad" hidden>Forget all</button></div><ul id="list"></ul><p id="none">No paired devices.</p></section>
+<p id="err" role="alert"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);let S=null,ctx=null,abort=null,sig='',dirty=false;
+async function post(action,body={}){
+  $('err').textContent='';
+  try{const r=await fetch('/api/'+action,{method:'POST',headers:{'X-Bluetooth-Stream':'1'},body:JSON.stringify(body)});
+    if(!r.ok)$('err').textContent=(await r.json()).error}
+  catch{$('err').textContent='Cannot reach the server.'}
+  await refresh();return !$('err').textContent;
+}
+function button(text,cls,fn){const b=document.createElement('button');b.textContent=text;b.className=cls;b.onclick=fn;return b}
+function draw(){
+  const s=S,live=s.devices.find(d=>d.connected);
+  if(!dirty)$('name').value=s.name;
+  $('save').disabled=!dirty||!$('name').value.trim()||$('name').value.trim()===s.name;
+  $('ptext').textContent=!s.power?'Off. Nothing can connect.':live?'On. Connected to '+live.name+'.':s.pairing?'On. Pairing is open.':s.devices.some(d=>d.retry)?'On. Trying to connect every 15 seconds.':'On. Waiting for a device.';
+  $('power').textContent=s.power?'Turn off':'Turn on';$('power').className=s.power?'':'main';$('power').disabled=false;
+  $('pair-text').textContent=s.pairing?`Open for ${s.pairing}s as “${s.name}”. Put your device in pairing mode now.`:'Closed. Opens for 3 minutes; first device to pair closes it.';
+  $('pair').textContent=s.pairing?'Stop pairing':'Start pairing';$('pair').disabled=false;
+  $('listen').textContent=ctx?'Stop':'Listen';$('listen').disabled=!ctx&&!s.audio.ready;
+  $('ltext').textContent=ctx?(s.audio.playing?'Playing in this browser.':'Waiting for sound.'):s.audio.ready?'Play the sound in this browser.':'Connect a device first.';
+  const next=JSON.stringify([s.devices,s.power]);if(next===sig)return;sig=next;
+  $('none').hidden=s.devices.length>0;$('all').hidden=!s.devices.length;
+  $('list').replaceChildren(...s.devices.map(d=>{
+    const li=document.createElement('li'),h=document.createElement('strong'),p=document.createElement('p'),a=document.createElement('div');
+    h.textContent=d.name;p.textContent=(d.connected?'Connected':!s.power||d.retry?'Not connected':'Paused, click Connect to resume')+' · '+d.address;a.className='acts';
+    const c=button(d.connected?'Disconnect':'Connect','',()=>post(d.connected?'disconnect':'connect',{address:d.address}));c.disabled=!s.power;
+    a.append(c,button('Forget','bad',()=>confirm('Forget '+d.name+'? You will need to pair it again.')&&post('forget',{address:d.address})));
+    li.append(h,p,a);return li}));
+}
+async function refresh(){
+  try{const r=await fetch('/api/state'),j=await r.json();if(!r.ok)throw Error(j.error);S=j;draw()}
+  catch(e){for(const id of ['power','pair','listen','save'])$(id).disabled=true;
+    $('ptext').textContent=e.message==='Failed to fetch'?'Cannot reach the server.':e.message}
+}
+// Small jitter buffer: start at 60 ms, skip ahead when more than 200 ms behind.
+const ring=`class Ring{constructor(rate){this.rate=rate;this.n=rate*2;this.b=new Float32Array(this.n*2);this.r=0;this.w=0;this.go=false}
+push(buf){const d=new Int16Array(buf);for(let i=0;i<d.length;i+=2){const k=(this.w++%this.n)*2;this.b[k]=d[i]/32768;this.b[k+1]=d[i+1]/32768}
+if(this.w-this.r>this.rate*.2)this.r=this.w-Math.round(this.rate*.06)}
+pull(L,R){const len=L.length;if(!this.go&&this.w-this.r>=this.rate*.06)this.go=true;
+if(this.w-this.r<len)this.go=false;if(!this.go){L.fill(0);R.fill(0);return}
+for(let i=0;i<len;i++){const k=(this.r++%this.n)*2;L[i]=this.b[k];R[i]=this.b[k+1]}}}`;
+const worklet=ring+`;registerProcessor('pcm',class extends AudioWorkletProcessor{
+constructor(){super();this.q=new Ring(sampleRate);this.port.onmessage=e=>this.q.push(e.data)}
+process(_,[o]){this.q.pull(o[0],o[1]);return true}})`;
+// Returns a function that accepts PCM. Browsers only offer AudioWorklet over
+// HTTPS, so plain http://<LAN IP> uses the older ScriptProcessor.
+async function player(c){
+  if(c.audioWorklet){
+    const url=URL.createObjectURL(new Blob([worklet],{type:'text/javascript'}));
+    await c.audioWorklet.addModule(url);URL.revokeObjectURL(url);
+    const node=new AudioWorkletNode(c,'pcm',{numberOfInputs:0,outputChannelCount:[2]});node.connect(c.destination);
+    return buf=>node.port.postMessage(buf,[buf]);
+  }
+  const q=new (Function(ring+';return Ring')())(c.sampleRate),node=c.createScriptProcessor(1024,0,2);
+  node.onaudioprocess=e=>q.pull(e.outputBuffer.getChannelData(0),e.outputBuffer.getChannelData(1));
+  node.connect(c.destination);c.pcmNode=node; // keep a reference so it is not collected
+  return buf=>q.push(buf);
+}
+function stop(){abort?.abort();ctx?.close();ctx=abort=null;if(S)draw()}
+async function listen(){
+  const c=ctx=new AudioContext({sampleRate:S.audio.rate,latencyHint:'interactive'}),a=abort=new AbortController();draw();
+  try{
+    const play=await player(c);
+    const r=await fetch('/stream',{signal:a.signal});if(!r.ok)throw Error((await r.json()).error);
+    const reader=r.body.getReader();let rest=new Uint8Array(0);
+    for(;;){const {done,value}=await reader.read();if(done)break;
+      const all=new Uint8Array(rest.length+value.length);all.set(rest);all.set(value,rest.length);
+      const cut=all.length-all.length%4,buf=all.slice(0,cut).buffer;rest=all.slice(cut);play(buf)}
+  }catch(e){if(e.name!=='AbortError')$('err').textContent=e.message}
+  if(ctx===c)stop();
+}
+$('name').oninput=()=>{dirty=true;$('ntext').textContent='Shown to devices when pairing.';if(S)draw()};
+$('nform').onsubmit=async e=>{e.preventDefault();if($('save').disabled)return;
+  if(await post('name',{name:$('name').value})){dirty=false;$('ntext').textContent='Saved.';draw()}};
+$('power').onclick=()=>post(S.power?'off':'on');
+$('pair').onclick=()=>post(S.pairing?'pair-stop':'pair');
+$('all').onclick=()=>confirm('Forget all paired devices?')&&post('forget-all');
+$('listen').onclick=()=>ctx?stop():listen();
+refresh();setInterval(refresh,1000);
+</script>
+</html>
